@@ -35,10 +35,26 @@ export async function resetPasswordAction(
 
   const passwordHash = await bcrypt.hash(password, 10);
 
-  await prisma.$transaction([
-    prisma.user.update({ where: { id: resetToken.userId }, data: { passwordHash } }),
-    prisma.passwordResetToken.update({ where: { id: resetToken.id }, data: { usedAt: new Date() } }),
-  ]);
+  const done = await prisma.$transaction(async (tx) => {
+    // Se "reclama" el token con una condición en el UPDATE: si dos pedidos llegan a la vez, solo uno lo consigue.
+    const claimed = await tx.passwordResetToken.updateMany({
+      where: { id: resetToken.id, usedAt: null, expiresAt: { gt: new Date() } },
+      data: { usedAt: new Date() },
+    });
+    if (claimed.count === 0) return false;
+
+    await tx.user.update({ where: { id: resetToken.userId }, data: { passwordHash } });
+    // Los demás links pendientes de esta cuenta dejan de servir.
+    await tx.passwordResetToken.updateMany({
+      where: { userId: resetToken.userId, usedAt: null },
+      data: { usedAt: new Date() },
+    });
+    return true;
+  });
+
+  if (!done) {
+    return { message: "Este link venció o ya fue usado. Pedí uno nuevo." };
+  }
 
   redirect("/login?restablecida=1");
 }

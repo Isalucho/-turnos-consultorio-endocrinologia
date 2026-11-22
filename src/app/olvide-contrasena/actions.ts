@@ -1,7 +1,6 @@
 "use server";
 
-import { headers } from "next/headers";
-
+import { getSiteUrl } from "@/lib/clinic";
 import { generatePasswordResetToken, PASSWORD_RESET_TOKEN_TTL_MS } from "@/lib/password-reset";
 import { sendPasswordResetEmail } from "@/lib/email";
 import { prisma } from "@/lib/prisma";
@@ -9,13 +8,6 @@ import { forgotPasswordRules, getClientIp, isLimited, recordHit } from "@/lib/ra
 import { ForgotPasswordSchema } from "@/lib/validations";
 
 export type ForgotPasswordState = { sent?: boolean; message?: string } | undefined;
-
-async function getBaseUrl() {
-  const headerList = await headers();
-  const host = headerList.get("host");
-  const proto = headerList.get("x-forwarded-proto") ?? (host?.startsWith("localhost") ? "http" : "https");
-  return `${proto}://${host}`;
-}
 
 export async function requestPasswordResetAction(
   _state: ForgotPasswordState,
@@ -53,11 +45,12 @@ export async function requestPasswordResetAction(
       },
     });
 
-    const baseUrl = await getBaseUrl();
+    // La URL sale de la configuración (SITE_URL o el dominio de producción de Vercel), no del header Host,
+    // que lo puede mandar cualquiera: así nadie puede hacer que el mail apunte a un sitio ajeno.
     await sendPasswordResetEmail({
       to: email,
       patientName: user.name ?? "Paciente",
-      resetUrl: `${baseUrl}/restablecer-contrasena?token=${token}`,
+      resetUrl: `${getSiteUrl()}/restablecer-contrasena?token=${token}`,
     });
   }
 

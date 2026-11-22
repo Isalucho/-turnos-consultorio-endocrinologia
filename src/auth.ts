@@ -7,7 +7,9 @@ import { prisma } from "@/lib/prisma";
 import { clearHits, getRequestIp, isLimited, loginKeys, loginRules, recordHit } from "@/lib/rate-limit";
 
 export const { handlers, signIn, signOut, auth } = NextAuth({
-  session: { strategy: "jwt" },
+  // 12 horas en vez de los 30 días por defecto: la sesión es un JWT que no se puede revocar desde el servidor
+  // (ni al cambiar la contraseña), y la cuenta admin ve historias clínicas. Una sesión corta limita el daño.
+  session: { strategy: "jwt", maxAge: 60 * 60 * 12 },
   pages: { signIn: "/login" },
   providers: [
     Credentials({
