@@ -53,10 +53,11 @@ export async function registerAction(_state: RegisterState, formData: FormData):
 
   const sameDni = await prisma.user.findFirst({ where: { dni, role: "PACIENTE" } });
   if (sameDni) {
+    // Mensaje genérico a propósito: confirmar que un DNI ya está cargado revelaría que esa persona es paciente
+    // de un consultorio de endocrinología (dato de salud).
     return {
-      errors: {
-        dni: ["Ya hay un paciente cargado con este DNI. Si ya te atendés en el consultorio, comunicate con nosotros para activar tu cuenta."],
-      },
+      message:
+        "No pudimos completar el registro con estos datos. Si ya te atendés en el consultorio, comunicate con nosotros para activar tu cuenta.",
     };
   }
 
