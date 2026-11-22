@@ -15,6 +15,10 @@ const dni = z
   .transform((value) => value.replace(/[.\s]/g, ""))
   .pipe(z.string().regex(/^\d{6,9}$/, "Ingresá el DNI solo con números (6 a 9 dígitos)."));
 
+// Los emails se guardan y se buscan siempre en minúsculas: si no, "Maria@x.com" y "maria@x.com" serían cuentas
+// distintas y el login fallaría cuando el celular autocapitaliza la primera letra.
+const email = z.string().trim().toLowerCase().pipe(z.email("Ingresá un email válido."));
+
 const passwordRules = z
   .string()
   .min(8, "La contraseña debe tener al menos 8 caracteres.")
@@ -23,7 +27,7 @@ const passwordRules = z
 
 export const RegisterSchema = z.object({
   name: z.string().trim().min(2, "El nombre debe tener al menos 2 caracteres."),
-  email: z.email("Ingresá un email válido.").trim(),
+  email,
   phone: z.string().trim().min(6, "Ingresá un teléfono válido."),
   dni,
   obraSocial: z.string().trim().optional(),
@@ -34,7 +38,7 @@ export const RegisterSchema = z.object({
 });
 
 export const LoginSchema = z.object({
-  email: z.email("Ingresá un email válido."),
+  email,
   password: z.string().min(1, "Ingresá tu contraseña."),
 });
 
@@ -46,7 +50,7 @@ export const AdminCreatePatientSchema = z.object({
     .string()
     .trim()
     .refine((value) => value === "" || z.email().safeParse(value).success, "Ingresá un email válido.")
-    .transform((value) => value || undefined),
+    .transform((value) => value.toLowerCase() || undefined),
   obraSocial: z.string().trim().optional(),
 });
 
@@ -66,7 +70,7 @@ export const PaymentSchema = z.object({
 
 
 export const ForgotPasswordSchema = z.object({
-  email: z.email("Ingresá un email válido.").trim(),
+  email,
 });
 
 export const ResetPasswordSchema = z
