@@ -15,6 +15,8 @@ import { BookAppointmentSchema } from "@/lib/validations";
 export type BookState = { message?: string } | undefined;
 
 const MAX_BOOKING_DAYS_AHEAD = 120;
+// Evita que una sola cuenta ocupe la agenda. La administradora no tiene este límite al dar turnos a mano.
+const MAX_ACTIVE_APPOINTMENTS = 2;
 
 export async function bookAppointmentAction(_state: BookState, formData: FormData): Promise<BookState> {
   const user = await requirePaciente();
@@ -66,6 +68,12 @@ export async function bookAppointmentAction(_state: BookState, formData: FormDat
         });
       }
 
+      // En una reprogramación el turno anterior ya quedó cancelado arriba, así que no cuenta contra el límite.
+      const activeCount = await tx.appointment.count({
+        where: { patientId: user.id, status: "CONFIRMED", date: { gte: todayDateOnly() } },
+      });
+      if (activeCount >= MAX_ACTIVE_APPOINTMENTS) throw new Error("LIMIT_REACHED");
+
       // Chequeo dentro de la transacción para evitar doble-booking por una condición de carrera.
       const clash = await tx.appointment.findFirst({
         where: { date, startTime: slot.startTime, status: "CONFIRMED" },
@@ -88,6 +96,11 @@ export async function bookAppointmentAction(_state: BookState, formData: FormDat
     const isUniqueViolation = error instanceof Prisma.PrismaClientKnownRequestError && error.code === "P2002";
     if (isUniqueViolation || (error instanceof Error && error.message === "SLOT_TAKEN")) {
       return { message: "Ese horario se acaba de ocupar. Elegí otro." };
+    }
+    if (error instanceof Error && error.message === "LIMIT_REACHED") {
+      return {
+        message: `Ya tenés ${MAX_ACTIVE_APPOINTMENTS} turnos pendientes. Cancelá uno desde "Mis turnos" o comunicate con el consultorio para sacar otro.`,
+      };
     }
     throw error;
   }
