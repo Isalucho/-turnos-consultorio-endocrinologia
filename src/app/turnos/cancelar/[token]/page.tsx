@@ -34,11 +34,7 @@ export default async function CancelarTurnoPage(props: PageProps<"/turnos/cancel
       </CardHeader>
       <CardContent className="text-sm text-zinc-700">
         {!appointment && <p>El link no es válido. Si necesitás cancelar un turno, llamá al consultorio.</p>}
-        {appointment?.status === "CANCELLED" && <p>Este turno ya está cancelado.</p>}
-        {appointment && appointment.status !== "CANCELLED" && !canCancel && (
-          <p>Este turno ya no se puede cancelar desde acá.</p>
-        )}
-        {canCancel && <CancelForm token={token} />}
+        {appointment && <CancelForm token={token} status={appointment.status} canCancel={canCancel} />}
       </CardContent>
     </Card>
   );

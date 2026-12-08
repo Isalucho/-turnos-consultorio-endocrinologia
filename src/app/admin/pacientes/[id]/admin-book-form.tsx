@@ -4,6 +4,7 @@ import { useActionState } from "react";
 
 import { adminBookAppointmentAction, type AdminBookState } from "../actions";
 import { Button } from "@/components/ui/button";
+import { Label } from "@/components/ui/label";
 import { Textarea } from "@/components/ui/textarea";
 import type { TimeSlot } from "@/lib/availability";
 
@@ -58,7 +59,10 @@ export function AdminBookForm({ patientId, date, slots, hasEmail, suggestedType 
         </span>
       </div>
 
-      <Textarea name="reason" placeholder="Motivo de la consulta (opcional)" maxLength={300} />
+      <div className="flex flex-col gap-2">
+        <Label htmlFor="bookReason">Motivo de la consulta (opcional)</Label>
+        <Textarea id="bookReason" name="reason" maxLength={300} />
+      </div>
 
       {hasEmail && (
         <label className="flex items-center gap-2 text-sm text-foreground/90">

@@ -84,11 +84,20 @@ export function BookForm({ date, slots }: Props) {
 
         <ObraSocialField defaultValue={v.obraSocial} />
 
-        <Textarea name="reason" placeholder="Motivo de la consulta (opcional)" maxLength={300} defaultValue={v.reason} />
+        <div className="flex flex-col gap-2">
+          <Label htmlFor="reason">Motivo de la consulta (opcional)</Label>
+          <Textarea id="reason" name="reason" maxLength={300} defaultValue={v.reason} />
+        </div>
 
         <div className="flex flex-col gap-2">
           <label className="flex items-start gap-2 text-sm text-zinc-700">
-            <input type="checkbox" name="privacyAccepted" required className="mt-0.5 size-4 shrink-0" />
+            <input
+              type="checkbox"
+              name="privacyAccepted"
+              defaultChecked={v.privacyAccepted === "on"}
+              required
+              className="mt-0.5 size-4 shrink-0"
+            />
             <span>
               Leí y acepto la{" "}
               <Link href="/privacidad" target="_blank" className="font-medium text-emerald-700 hover:underline">

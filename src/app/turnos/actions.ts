@@ -26,7 +26,7 @@ export type BookState =
     }
   | undefined;
 
-const KEPT_FIELDS = ["startTime", "name", "dni", "phone", "email", "obraSocial", "reason"] as const;
+const KEPT_FIELDS = ["startTime", "name", "dni", "phone", "email", "obraSocial", "reason", "privacyAccepted"] as const;
 
 function withValues(formData: FormData, state: NonNullable<BookState>): BookState {
   const values = Object.fromEntries(KEPT_FIELDS.map((field) => [field, String(formData.get(field) ?? "")]));
@@ -84,6 +84,11 @@ export async function bookAppointmentAction(_state: BookState, formData: FormDat
 
   try {
     await prisma.$transaction(async (tx) => {
+      // Lock per DNI until the transaction ends: two simultaneous bookings with the same DNI run one after the
+      // other, so the second one sees the patient and the appointment the first one created. Without it both could
+      // pass the 2-appointment limit, or both could try to create the same new patient.
+      await tx.$executeRaw`SELECT pg_advisory_xact_lock(hashtext(${`booking-dni:${dni}`}))`;
+
       // Si el DNI ya existe, el turno se asigna a ese paciente SIN pisar sus datos: si no, cualquiera que conozca
       // un DNI podría cambiarle el nombre, el celular o el email a otra persona. Los datos los corrige la secretaria.
       const existing = await tx.user.findFirst({ where: { dni, role: "PACIENTE" } });
@@ -127,8 +132,12 @@ export async function bookAppointmentAction(_state: BookState, formData: FormDat
     });
   } catch (error) {
     const isUniqueViolation = error instanceof Prisma.PrismaClientKnownRequestError && error.code === "P2002";
+    if (isUniqueViolation && JSON.stringify(error.meta ?? {}).includes("email")) {
+      // Another patient took that email a moment ago: the next attempt creates the patient without it.
+      return withValues(formData, { message: "No pudimos guardar el turno. Tocá Confirmar turno de nuevo." });
+    }
     if (isUniqueViolation || (error instanceof Error && error.message === "SLOT_TAKEN")) {
-      return withValues(formData, { message: "Ese horario se acaba de ocupar, o hubo un problema con tus datos. Probá de nuevo con otro horario." });
+      return withValues(formData, { message: "Ese horario se acaba de ocupar. Elegí otro." });
     }
     if (error instanceof Error && error.message === "LIMIT_REACHED") {
       return withValues(formData, {

@@ -137,10 +137,10 @@ export function ClinicalNoteForm({ patientId, note }: Props) {
 
       <div className="grid grid-cols-2 gap-4 sm:grid-cols-3">
         <div className="flex flex-col gap-2">
-          <Label htmlFor="date">Fecha</Label>
+          <Label htmlFor="noteDate">Fecha</Label>
           <Input
             type="date"
-            id="date"
+            id="noteDate"
             name="date"
             value={values.date}
             onChange={(e) => update("date", e.target.value)}

@@ -78,7 +78,7 @@ export default async function PacientesPage(props: PageProps<"/admin/pacientes">
           <form method="get" className="flex flex-wrap items-center gap-2">
             <div className="relative w-full max-w-sm">
               <Search className="pointer-events-none absolute top-1/2 left-2.5 size-4 -translate-y-1/2 text-muted-foreground" />
-              <Input name="q" defaultValue={q} placeholder="Buscar por nombre, DNI o email..." className="h-9 pl-8" />
+              <Input name="q" aria-label="Buscar pacientes" defaultValue={q} placeholder="Buscar por nombre, DNI o email..." className="h-9 pl-8" />
             </div>
             <Button type="submit" variant="outline" size="lg">
               Buscar

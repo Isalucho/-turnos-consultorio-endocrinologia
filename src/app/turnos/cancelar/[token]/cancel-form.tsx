@@ -1,5 +1,6 @@
 "use client";
 
+import type { AppointmentStatus } from "@prisma/client";
 import Link from "next/link";
 import { useActionState } from "react";
 
@@ -8,7 +9,11 @@ import { Button, buttonVariants } from "@/components/ui/button";
 
 const initialState: CancelState = undefined;
 
-export function CancelForm({ token }: { token: string }) {
+type Props = { token: string; status: AppointmentStatus; canCancel: boolean };
+
+// The page always renders this component (whatever the status) so that, when the action revalidates the page and
+// the status comes back as CANCELLED, React keeps this component's state and the success message stays on screen.
+export function CancelForm({ token, status, canCancel }: Props) {
   const [state, formAction, pending] = useActionState(cancelByTokenAction, initialState);
 
   if (state?.cancelled) {
@@ -21,6 +26,9 @@ export function CancelForm({ token }: { token: string }) {
       </div>
     );
   }
+
+  if (status === "CANCELLED") return <p>Este turno ya está cancelado.</p>;
+  if (!canCancel) return <p>Este turno ya no se puede cancelar desde acá.</p>;
 
   return (
     <form action={formAction} className="flex flex-col gap-4">
