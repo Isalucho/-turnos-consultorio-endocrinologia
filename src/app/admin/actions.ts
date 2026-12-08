@@ -164,7 +164,7 @@ export async function adminCancelAppointmentAction(formData: FormData) {
   }
 
   revalidatePath("/admin", "layout");
-  revalidatePath("/turnos/mis-turnos");
+  revalidatePath("/turnos");
 }
 
 export async function markAppointmentCompletedAction(formData: FormData) {

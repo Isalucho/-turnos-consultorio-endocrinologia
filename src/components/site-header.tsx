@@ -8,7 +8,7 @@ type Props = {
 };
 
 export function SiteHeader({ name, role }: Props) {
-  const homeHref = role === "ADMIN" ? "/admin" : "/turnos";
+  const homeHref = role === "ADMIN" ? "/admin" : "/";
 
   return (
     <header className="border-b bg-white">
@@ -17,16 +17,6 @@ export function SiteHeader({ name, role }: Props) {
           Consultorio de Endocrinología
         </Link>
         <nav className="flex flex-wrap items-center gap-4 text-sm">
-          {role === "PACIENTE" && (
-            <>
-              <Link href="/turnos" className="text-zinc-600 hover:text-zinc-900">
-                Sacar turno
-              </Link>
-              <Link href="/turnos/mis-turnos" className="text-zinc-600 hover:text-zinc-900">
-                Mis turnos
-              </Link>
-            </>
-          )}
           {role === "ADMIN" && (
             <>
               <Link href="/admin" className="text-zinc-600 hover:text-zinc-900">

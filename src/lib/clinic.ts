@@ -6,7 +6,11 @@ export const clinic = {
   doctor: read(process.env.CLINIC_DOCTOR),
   address: read(process.env.CLINIC_ADDRESS),
   city: read(process.env.CLINIC_CITY),
-  phone: read(process.env.CLINIC_PHONE),
+  // Accepts several numbers separated by commas, e.g. "3865734258, 3865862170".
+  phones: (process.env.CLINIC_PHONE ?? "")
+    .split(",")
+    .map((p) => p.trim())
+    .filter(Boolean),
 };
 
 export function getSiteUrl(): string {

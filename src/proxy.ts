@@ -8,22 +8,15 @@ export default auth((req) => {
   const isLoggedIn = !!session?.user;
   const role = session?.user?.role;
 
-  const isAdminRoute = nextUrl.pathname.startsWith("/admin");
-  const isPacienteRoute = nextUrl.pathname.startsWith("/turnos");
-
-  if (isAdminRoute && (!isLoggedIn || role !== "ADMIN")) {
+  // /turnos is public now (booking without an account): only /admin needs a session.
+  if (nextUrl.pathname.startsWith("/admin") && (!isLoggedIn || role !== "ADMIN")) {
     return NextResponse.redirect(new URL("/login", nextUrl));
   }
 
-  if (isPacienteRoute && (!isLoggedIn || role !== "PACIENTE")) {
-    return NextResponse.redirect(new URL("/login", nextUrl));
-  }
-
-  // /login y /registro no redirigen automáticamente a un usuario ya logueado:
-  // esas páginas muestran un aviso con opción de cerrar sesión en su lugar
-  // (ver src/app/login/page.tsx y src/app/registro/page.tsx).
+  // /login no redirige automáticamente a un usuario ya logueado: muestra un aviso con opción de cerrar sesión
+  // (ver src/app/login/page.tsx).
 });
 
 export const config = {
-  matcher: ["/admin/:path*", "/turnos/:path*", "/login", "/registro"],
+  matcher: ["/admin/:path*", "/login"],
 };

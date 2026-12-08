@@ -24,7 +24,7 @@ export default function PrivacidadPage() {
             <section className="flex flex-col gap-2">
               <h2 className="font-semibold text-zinc-900">Qué datos recolectamos</h2>
               <ul className="list-disc pl-5">
-                <li>Datos de contacto y de identificación: nombre, email, teléfono, DNI y obra social.</li>
+                <li>Datos de contacto y de identificación: nombre, DNI, teléfono, obra social y, si lo dejás, tu email.</li>
                 <li>Datos de tus turnos: fechas, horarios y motivo de consulta.</li>
                 <li>
                   Datos de salud que la médica carga en tu historia clínica (peso, presión, diagnóstico,
@@ -37,7 +37,7 @@ export default function PrivacidadPage() {
             <section className="flex flex-col gap-2">
               <h2 className="font-semibold text-zinc-900">Para qué los usamos</h2>
               <ul className="list-disc pl-5">
-                <li>Gestionar tu cuenta y tus turnos (reservar, cancelar, reprogramar).</li>
+                <li>Gestionar tus turnos (reservar y cancelar).</li>
                 <li>Enviarte emails de confirmación, cancelación o reprogramación de turnos.</li>
                 <li>Llevar tu historia clínica, accesible únicamente por la profesional a cargo del consultorio.</li>
               </ul>
@@ -68,13 +68,13 @@ export default function PrivacidadPage() {
             <section className="flex flex-col gap-2">
               <h2 className="font-semibold text-zinc-900">Conservación</h2>
               <p>
-                Conservamos tus datos mientras mantengas una cuenta activa en el sistema, y luego por
+                Conservamos tus datos mientras te atiendas en el consultorio, y luego por
                 el plazo que exija la normativa aplicable a la conservación de historias clínicas.
               </p>
             </section>
 
-            <Link href="/registro" className="font-medium text-emerald-700 hover:underline">
-              Volver al registro
+            <Link href="/turnos" className="font-medium text-emerald-700 hover:underline">
+              Volver a sacar turno
             </Link>
           </CardContent>
         </Card>

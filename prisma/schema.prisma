@@ -115,6 +115,11 @@ model Appointment {
   amountPaid    Int?
   paidAt        DateTime?
 
+  // Hash (SHA-256) del token del link "cancelar turno" que se manda por mail. Los pacientes ya no tienen cuenta,
+  // así que este link es la única forma de cancelar online. Se guarda el hash para que un acceso a la base no
+  // permita cancelar turnos ajenos.
+  cancelTokenHash String? @unique
+
   // Nota: la unicidad real de horario (evitar doble-booking) se aplica con un
   // índice único parcial (WHERE status = 'CONFIRMED') agregado a mano en la
   // migración inicial, ya que Prisma no soporta índices parciales en el schema.

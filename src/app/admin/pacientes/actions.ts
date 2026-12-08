@@ -5,6 +5,7 @@ import { revalidatePath } from "next/cache";
 import { redirect } from "next/navigation";
 
 import { getAvailableSlots } from "@/lib/availability";
+import { cancelUrl, generateCancelToken } from "@/lib/cancel-token";
 import { formatDateISO, formatDateLong, parseDateOnly, todayDateOnly } from "@/lib/dates";
 import { sendAppointmentConfirmedEmail } from "@/lib/email";
 import { prisma } from "@/lib/prisma";
@@ -94,6 +95,8 @@ export async function adminBookAppointmentAction(_state: AdminBookState, formDat
     return { message: "Ese horario ya no está disponible. Elegí otro." };
   }
 
+  const { token, tokenHash } = generateCancelToken();
+
   try {
     await prisma.$transaction(async (tx) => {
       const clash = await tx.appointment.findFirst({
@@ -109,6 +112,7 @@ export async function adminBookAppointmentAction(_state: AdminBookState, formDat
           endTime: slot.endTime,
           reason,
           consultType: consultType ?? (await suggestConsultType(patientId, tx)),
+          cancelTokenHash: tokenHash,
         },
       });
     });
@@ -127,6 +131,7 @@ export async function adminBookAppointmentAction(_state: AdminBookState, formDat
       dateLabel: formatDateLong(date),
       startTime: slot.startTime,
       endTime: slot.endTime,
+      cancelUrl: cancelUrl(token),
     });
   }
 

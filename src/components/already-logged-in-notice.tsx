@@ -8,7 +8,7 @@ type Props = {
 };
 
 export function AlreadyLoggedInNotice({ name, role }: Props) {
-  const homeHref = role === "ADMIN" ? "/admin" : "/turnos";
+  const homeHref = role === "ADMIN" ? "/admin" : "/";
 
   return (
     <div className="rounded-md border border-amber-200 bg-amber-50 px-4 py-3 text-sm text-amber-900">
@@ -18,7 +18,7 @@ export function AlreadyLoggedInNotice({ name, role }: Props) {
       </p>
       <div className="mt-2 flex items-center gap-4">
         <Link href={homeHref} className="font-medium underline underline-offset-2">
-          {role === "ADMIN" ? "Ir al panel" : "Ir a mis turnos"}
+          {role === "ADMIN" ? "Ir al panel" : "Ir al inicio"}
         </Link>
         <form
           action={async () => {

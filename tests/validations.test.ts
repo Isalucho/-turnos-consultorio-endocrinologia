@@ -4,9 +4,9 @@ import { describe, it } from "node:test";
 import {
   AdminCreatePatientSchema,
   BlockedDateSchema,
-  BookAppointmentSchema,
   ForgotPasswordSchema,
   LoginSchema,
+  PublicBookAppointmentSchema,
   RegisterSchema,
   ResetPasswordSchema,
   WorkingHoursSchema,
@@ -20,6 +20,35 @@ const validRegister = {
   password: "clave1234",
   privacyAccepted: "on",
 };
+
+const validBooking = {
+  date: "2026-11-22",
+  startTime: "09:00",
+  name: "Ana Gómez",
+  dni: "30.123.456",
+  phone: "3865734258",
+  email: "",
+  privacyAccepted: "on",
+};
+
+describe("reserva sin cuenta", () => {
+  it("el email es opcional y se guarda en minúsculas", () => {
+    assert.equal(PublicBookAppointmentSchema.parse(validBooking).email, undefined);
+    assert.equal(PublicBookAppointmentSchema.parse({ ...validBooking, email: " Ana@Gmail.com " }).email, "ana@gmail.com");
+    assert.equal(PublicBookAppointmentSchema.safeParse({ ...validBooking, email: "mal" }).success, false);
+  });
+
+  it("el DNI se guarda solo con números", () => {
+    assert.equal(PublicBookAppointmentSchema.parse(validBooking).dni, "30123456");
+    assert.equal(PublicBookAppointmentSchema.safeParse({ ...validBooking, dni: "abc" }).success, false);
+  });
+
+  it("pide nombre, celular y aceptar la política de privacidad", () => {
+    assert.equal(PublicBookAppointmentSchema.safeParse({ ...validBooking, name: "" }).success, false);
+    assert.equal(PublicBookAppointmentSchema.safeParse({ ...validBooking, phone: "12" }).success, false);
+    assert.equal(PublicBookAppointmentSchema.safeParse({ ...validBooking, privacyAccepted: undefined }).success, false);
+  });
+});
 
 describe("emails", () => {
   it("se pasan a minúsculas y se recortan en registro, login y recuperación", () => {
@@ -74,9 +103,9 @@ describe("restablecer contraseña", () => {
 
 describe("turnos y horarios", () => {
   it("rechaza fechas que no existen", () => {
-    assert.equal(BookAppointmentSchema.safeParse({ date: "2026-02-30", startTime: "09:00" }).success, false);
-    assert.equal(BookAppointmentSchema.safeParse({ date: "2026-11-22", startTime: "25:00" }).success, false);
-    assert.equal(BookAppointmentSchema.safeParse({ date: "2026-11-22", startTime: "09:00" }).success, true);
+    assert.equal(PublicBookAppointmentSchema.safeParse({ ...validBooking, date: "2026-02-30" }).success, false);
+    assert.equal(PublicBookAppointmentSchema.safeParse({ ...validBooking, startTime: "25:00" }).success, false);
+    assert.equal(PublicBookAppointmentSchema.safeParse(validBooking).success, true);
   });
 
   it("el horario de inicio tiene que ser anterior al de fin", () => {

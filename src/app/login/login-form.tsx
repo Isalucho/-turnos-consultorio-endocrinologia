@@ -37,9 +37,9 @@ export function LoginForm() {
       </Button>
 
       <p className="text-center text-sm text-zinc-600">
-        ¿No tenés cuenta?{" "}
-        <Link href="/registro" className="font-medium text-emerald-700 hover:underline">
-          Registrate
+        ¿Querés sacar un turno?{" "}
+        <Link href="/turnos" className="font-medium text-emerald-700 hover:underline">
+          No hace falta cuenta
         </Link>
       </p>
     </form>

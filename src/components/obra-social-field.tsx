@@ -6,8 +6,11 @@ import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { OBRA_SOCIAL_OTRA, OBRAS_SOCIALES } from "@/lib/obras-sociales";
 
-export function ObraSocialField({ label = "Obra social / prepaga (opcional)" }: { label?: string }) {
-  const [obraSocial, setObraSocial] = useState("");
+type Props = { label?: string; defaultValue?: string };
+
+export function ObraSocialField({ label = "Obra social / prepaga (opcional)", defaultValue = "" }: Props) {
+  const isKnown = (OBRAS_SOCIALES as readonly string[]).includes(defaultValue);
+  const [obraSocial, setObraSocial] = useState(isKnown || !defaultValue ? defaultValue : OBRA_SOCIAL_OTRA);
   const isOtra = obraSocial === OBRA_SOCIAL_OTRA;
 
   return (
@@ -28,7 +31,12 @@ export function ObraSocialField({ label = "Obra social / prepaga (opcional)" }: 
         <option value={OBRA_SOCIAL_OTRA}>Otra</option>
       </select>
       {isOtra ? (
-        <Input name="obraSocial" placeholder="Especificá cuál" autoFocus />
+        <Input
+          name="obraSocial"
+          placeholder="Especificá cuál"
+          defaultValue={isKnown ? "" : defaultValue}
+          autoFocus={!defaultValue}
+        />
       ) : (
         <input type="hidden" name="obraSocial" value={obraSocial} />
       )}

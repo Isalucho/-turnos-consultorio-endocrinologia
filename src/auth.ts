@@ -29,7 +29,8 @@ export const { handlers, signIn, signOut, auth } = NextAuth({
 
         const user = await prisma.user.findUnique({ where: { email } });
         const isValid = user?.passwordHash ? await bcrypt.compare(password, user.passwordHash) : false;
-        if (!user || !isValid) {
+        // Only the admin logs in: patients book without an account, so an old patient password no longer opens anything.
+        if (!user || !isValid || user.role !== "ADMIN") {
           await recordHit([keys.byEmail, keys.byIp]);
           return null;
         }

@@ -16,7 +16,7 @@ export default async function LoginPage(props: PageProps<"/login">) {
       <Card className="w-full max-w-md">
         <CardHeader>
           <CardTitle>Iniciar sesión</CardTitle>
-          <CardDescription>Ingresá con tu email y contraseña.</CardDescription>
+          <CardDescription>Acceso para la administración del consultorio.</CardDescription>
         </CardHeader>
         <CardContent className="flex flex-col gap-4">
           {justReset && !session?.user && (

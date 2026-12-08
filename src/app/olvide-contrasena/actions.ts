@@ -33,8 +33,9 @@ export async function requestPasswordResetAction(
 
   // Siempre devolvemos el mismo mensaje exista o no la cuenta, para no revelar
   // qué emails están registrados.
+  // Solo el admin tiene contraseña que usar: a un paciente no le mandamos un link que no le serviría.
   const user = await prisma.user.findUnique({ where: { email } });
-  if (user) {
+  if (user?.role === "ADMIN") {
     const { token, tokenHash } = generatePasswordResetToken();
 
     await prisma.passwordResetToken.create({

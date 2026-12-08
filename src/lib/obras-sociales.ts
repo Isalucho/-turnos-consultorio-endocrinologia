@@ -3,7 +3,7 @@ export const OBRAS_SOCIALES = [
   "Swiss Medical",
   "Galeno",
   "Medicus",
-  "IOMA",
+  "Subsidio de Salud",
   "PAMI",
   "Unión Personal",
   "Sancor Salud",

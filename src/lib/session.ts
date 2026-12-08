@@ -9,14 +9,8 @@ export async function requireUser() {
   return session.user;
 }
 
-export async function requirePaciente() {
-  const user = await requireUser();
-  if (user.role !== "PACIENTE") redirect("/admin");
-  return user;
-}
-
 export async function requireAdmin() {
   const user = await requireUser();
-  if (user.role !== "ADMIN") redirect("/turnos");
+  if (user.role !== "ADMIN") redirect("/");
   return user;
 }

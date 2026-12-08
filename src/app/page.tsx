@@ -11,9 +11,9 @@ export default async function Home() {
     ? session.user.role === "ADMIN"
       ? "/admin"
       : "/turnos"
-    : "/registro";
+    : "/turnos";
 
-  const hasContact = !!(clinic.address || clinic.phone);
+  const hasContact = !!(clinic.address || clinic.phones.length);
   const jsonLd =
     clinic.doctor && clinic.address
       ? {
@@ -22,7 +22,7 @@ export default async function Home() {
           name: clinic.doctor,
           medicalSpecialty: "Endocrine",
           url: getSiteUrl(),
-          ...(clinic.phone && { telephone: clinic.phone }),
+          ...(clinic.phones.length && { telephone: clinic.phones[0] }),
           address: {
             "@type": "PostalAddress",
             streetAddress: clinic.address,
@@ -49,39 +49,34 @@ export default async function Home() {
           Sacá tu turno online, sin llamadas ni esperas
         </h1>
         <p className="mb-8 text-lg text-zinc-600">
-          Registrate, elegí el día y horario que más te convenga, y gestioná tus turnos desde
-          cualquier lugar.
+          Elegí el día y horario que más te convenga y completá tus datos. No hace falta crear
+          una cuenta ni recordar contraseñas.
         </p>
         <p className="mb-8 text-base font-medium text-zinc-700">
           Atendemos todas las obras sociales.
         </p>
         <div className="flex flex-col items-center justify-center gap-3 sm:flex-row">
           <Link href={ctaHref} className={buttonVariants({ size: "lg" })}>
-            {session?.user ? "Ir a mis turnos" : "Registrarme"}
+            {session?.user?.role === "ADMIN" ? "Ir al panel" : "Sacar turno"}
           </Link>
-          {!session?.user && (
-            <Link href="/login" className={buttonVariants({ variant: "outline", size: "lg" })}>
-              Ya tengo cuenta
-            </Link>
-          )}
         </div>
       </div>
 
       <div className="mt-16 grid w-full max-w-2xl gap-4 sm:grid-cols-3">
         <Card>
           <CardHeader>
-            <CardTitle className="text-base">1. Registrate</CardTitle>
+            <CardTitle className="text-base">1. Elegí un horario</CardTitle>
           </CardHeader>
           <CardContent>
-            <CardDescription>Creá tu cuenta con tus datos y los de tu obra social.</CardDescription>
+            <CardDescription>Mirá los días y horarios disponibles y elegí el que prefieras.</CardDescription>
           </CardContent>
         </Card>
         <Card>
           <CardHeader>
-            <CardTitle className="text-base">2. Elegí un horario</CardTitle>
+            <CardTitle className="text-base">2. Completá tus datos</CardTitle>
           </CardHeader>
           <CardContent>
-            <CardDescription>Mirá los horarios disponibles y reservá el que prefieras.</CardDescription>
+            <CardDescription>Tu DNI, celular y obra social. El email es opcional.</CardDescription>
           </CardContent>
         </Card>
         <Card>
@@ -89,7 +84,7 @@ export default async function Home() {
             <CardTitle className="text-base">3. Listo</CardTitle>
           </CardHeader>
           <CardContent>
-            <CardDescription>Recibís un email de confirmación y podés gestionarlo cuando quieras.</CardDescription>
+            <CardDescription>Si dejaste email, te llega la confirmación con un link para cancelar.</CardDescription>
           </CardContent>
         </Card>
       </div>
@@ -103,7 +98,19 @@ export default async function Home() {
               {clinic.city ? `, ${clinic.city}` : ""}
             </p>
           )}
-          {clinic.phone && <p>Teléfono: {clinic.phone}</p>}
+          {clinic.phones.length > 0 && (
+            <p>
+              {clinic.phones.length > 1 ? "Teléfonos: " : "Teléfono: "}
+              {clinic.phones.map((phone, i) => (
+                <span key={phone}>
+                  {i > 0 && " / "}
+                  <a href={`tel:${phone.replace(/[^\d+]/g, "")}`} className="underline">
+                    {phone}
+                  </a>
+                </span>
+              ))}
+            </p>
+          )}
         </div>
       )}
     </div>

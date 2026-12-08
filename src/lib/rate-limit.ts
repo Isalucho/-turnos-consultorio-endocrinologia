@@ -51,6 +51,11 @@ export function registerRule(ip: string | null): RateRule | null {
   return ip ? { key: keyOf("register-ip", ip), limit: 10, windowMs: HOUR } : null;
 }
 
+// Booking no longer needs an account, so this is what stops a script from filling the whole agenda.
+export function bookingRule(ip: string | null): RateRule | null {
+  return ip ? { key: keyOf("booking-ip", ip), limit: 10, windowMs: HOUR } : null;
+}
+
 export async function isLimited(rules: RateRule[]): Promise<boolean> {
   for (const rule of rules) {
     const hits = await prisma.rateLimitHit.count({

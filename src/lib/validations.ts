@@ -54,6 +54,8 @@ export const AdminCreatePatientSchema = z.object({
   obraSocial: z.string().trim().optional(),
 });
 
+export const CancelTokenSchema = z.string().regex(/^[a-f0-9]{64}$/);
+
 export const AdminBookAppointmentSchema = z.object({
   patientId: z.string().min(1),
   date: isoDate,
@@ -84,10 +86,25 @@ export const ResetPasswordSchema = z
     path: ["confirmPassword"],
   });
 
-export const BookAppointmentSchema = z.object({
+const optionalEmail = z
+  .string()
+  .trim()
+  .refine((value) => value === "" || z.email().safeParse(value).success, "Ingresá un email válido.")
+  .transform((value) => value.toLowerCase() || undefined);
+
+// Reserva sin cuenta: el paciente se identifica con su DNI. El email es opcional (solo para avisos).
+export const PublicBookAppointmentSchema = z.object({
   date: isoDate,
   startTime: timeOfDay,
   reason: z.string().trim().max(300).optional(),
+  name: z.string().trim().min(2, "Ingresá tu nombre y apellido.").max(120),
+  dni,
+  phone: z.string().trim().min(6, "Ingresá un celular válido.").max(40),
+  email: optionalEmail,
+  obraSocial: z.string().trim().max(100).optional(),
+  privacyAccepted: z.literal("on", {
+    error: "Tenés que aceptar la política de privacidad para continuar.",
+  }),
 });
 
 export const WorkingHoursSchema = z

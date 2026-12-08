@@ -1,4 +1,4 @@
-import { Body, Container, Head, Heading, Html, Preview, Section, Text } from "@react-email/components";
+import { Body, Button, Container, Head, Heading, Html, Preview, Section, Text } from "@react-email/components";
 
 import { CLINIC_NAME, emailStyles } from "./components";
 
@@ -7,9 +7,20 @@ type Props = {
   dateLabel: string;
   startTime: string;
   endTime: string;
+  cancelUrl?: string;
+  phones?: string[];
 };
 
-export default function AppointmentConfirmedEmail({ patientName, dateLabel, startTime, endTime }: Props) {
+export default function AppointmentConfirmedEmail({
+  patientName,
+  dateLabel,
+  startTime,
+  endTime,
+  cancelUrl,
+  phones = [],
+}: Props) {
+  const phoneText = phones.length > 0 ? ` al ${phones.join(" / ")}` : "";
+
   return (
     <Html>
       <Head />
@@ -28,10 +39,17 @@ export default function AppointmentConfirmedEmail({ patientName, dateLabel, star
               <strong>Horario:</strong> {startTime} a {endTime} hs
             </Text>
           </Section>
-          <Text style={emailStyles.text}>
-            Si necesitás cancelar o reprogramar, podés hacerlo desde tu cuenta en la sección
-            &quot;Mis turnos&quot;.
-          </Text>
+          {cancelUrl ? (
+            <>
+              <Text style={emailStyles.text}>Si no vas a poder venir, cancelalo así el horario queda libre:</Text>
+              <Button href={cancelUrl} style={emailStyles.button}>
+                Cancelar turno
+              </Button>
+              <Text style={emailStyles.text}>Para cambiarlo de día, cancelalo y sacá uno nuevo desde la página.</Text>
+            </>
+          ) : (
+            <Text style={emailStyles.text}>Si necesitás cancelarlo o cambiarlo, comunicate con el consultorio{phoneText}.</Text>
+          )}
           <Text style={emailStyles.footer}>{CLINIC_NAME}</Text>
         </Container>
       </Body>

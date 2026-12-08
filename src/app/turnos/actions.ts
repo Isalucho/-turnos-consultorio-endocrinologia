@@ -5,72 +5,105 @@ import { revalidatePath } from "next/cache";
 import { redirect } from "next/navigation";
 
 import { getAvailableSlots } from "@/lib/availability";
-import { addDays, formatDateLong, parseDateOnly, todayDateOnly } from "@/lib/dates";
-import { sendAppointmentCancelledEmail, sendAppointmentConfirmedEmail, sendAppointmentRescheduledEmail } from "@/lib/email";
+import { cancelUrl, generateCancelToken, hashCancelToken } from "@/lib/cancel-token";
+import { addDays, formatDateISO, formatDateLong, parseDateOnly, todayDateOnly } from "@/lib/dates";
+import { sendAppointmentCancelledEmail, sendAppointmentConfirmedEmail } from "@/lib/email";
 import { prisma } from "@/lib/prisma";
 import { suggestConsultType } from "@/lib/consult";
-import { requirePaciente } from "@/lib/session";
-import { BookAppointmentSchema } from "@/lib/validations";
+import { bookingRule, getClientIp, isLimited, recordHit } from "@/lib/rate-limit";
+import { CancelTokenSchema, PublicBookAppointmentSchema } from "@/lib/validations";
 
-export type BookState = { message?: string } | undefined;
+type BookField = "name" | "dni" | "phone" | "email" | "obraSocial" | "privacyAccepted";
+
+export type BookState =
+  | {
+      errors?: Partial<Record<BookField, string[]>>;
+      message?: string;
+      // React 19 resets the form after the action runs: sending back what was typed lets the form refill itself
+      // after an error, so the patient doesn't have to write everything again.
+      values?: Record<string, string>;
+      attempt?: number;
+    }
+  | undefined;
+
+const KEPT_FIELDS = ["startTime", "name", "dni", "phone", "email", "obraSocial", "reason"] as const;
+
+function withValues(formData: FormData, state: NonNullable<BookState>): BookState {
+  const values = Object.fromEntries(KEPT_FIELDS.map((field) => [field, String(formData.get(field) ?? "")]));
+  return { ...state, values, attempt: Date.now() };
+}
 
 const MAX_BOOKING_DAYS_AHEAD = 120;
-// Evita que una sola cuenta ocupe la agenda. La administradora no tiene este límite al dar turnos a mano.
+// Evita que un mismo DNI ocupe la agenda. La administradora no tiene este límite al dar turnos a mano.
 const MAX_ACTIVE_APPOINTMENTS = 2;
 
 export async function bookAppointmentAction(_state: BookState, formData: FormData): Promise<BookState> {
-  const user = await requirePaciente();
+  const limit = bookingRule(await getClientIp());
+  if (limit && (await isLimited([limit]))) {
+    return withValues(formData, { message: "Demasiados turnos pedidos desde esta conexión. Probá de nuevo en una hora o llamá al consultorio." });
+  }
 
-  const validated = BookAppointmentSchema.safeParse({
+  const validated = PublicBookAppointmentSchema.safeParse({
     date: formData.get("date"),
     startTime: formData.get("startTime"),
     reason: (formData.get("reason") as string) || undefined,
+    name: formData.get("name") ?? "",
+    dni: formData.get("dni") ?? "",
+    phone: formData.get("phone") ?? "",
+    email: formData.get("email") ?? "",
+    obraSocial: (formData.get("obraSocial") as string) || undefined,
+    privacyAccepted: formData.get("privacyAccepted"),
   });
 
   if (!validated.success) {
-    return { message: "Elegí un horario válido para continuar." };
+    const { fieldErrors } = validated.error.flatten();
+    if (fieldErrors.date || fieldErrors.startTime) {
+      return withValues(formData, { message: "Elegí un horario válido para continuar." });
+    }
+    return withValues(formData, { errors: fieldErrors });
   }
 
-  const rescheduleId = (formData.get("rescheduleId") as string) || null;
-  const { date: dateStr, startTime, reason } = validated.data;
+  const { date: dateStr, startTime, reason, name, dni, phone, email, obraSocial } = validated.data;
   const date = parseDateOnly(dateStr);
 
   const maxDate = addDays(todayDateOnly(), MAX_BOOKING_DAYS_AHEAD);
   if (date.getTime() > maxDate.getTime()) {
-    return { message: `Solo se pueden sacar turnos con hasta ${MAX_BOOKING_DAYS_AHEAD} días de anticipación.` };
+    return withValues(formData, { message: `Solo se pueden sacar turnos con hasta ${MAX_BOOKING_DAYS_AHEAD} días de anticipación.` });
   }
 
   // Se revalida la disponibilidad en el servidor por si cambió desde que se cargó la página.
   const slots = await getAvailableSlots(date);
   const slot = slots.find((s) => s.startTime === startTime);
   if (!slot) {
-    return { message: "Ese horario ya no está disponible. Elegí otro." };
+    return withValues(formData, { message: "Ese horario ya no está disponible. Elegí otro." });
   }
 
-  let previousAppointment = null;
-  if (rescheduleId) {
-    previousAppointment = await prisma.appointment.findUnique({ where: { id: rescheduleId } });
-    if (
-      !previousAppointment ||
-      previousAppointment.patientId !== user.id ||
-      previousAppointment.status !== "CONFIRMED"
-    ) {
-      return { message: "No se pudo reprogramar ese turno." };
-    }
-  }
+  if (limit) await recordHit([limit.key]);
+
+  const { token, tokenHash } = generateCancelToken();
 
   try {
     await prisma.$transaction(async (tx) => {
-      if (previousAppointment) {
-        await tx.appointment.update({
-          where: { id: previousAppointment.id },
-          data: { status: "CANCELLED" },
-        });
-      }
+      // Si el DNI ya existe, el turno se asigna a ese paciente SIN pisar sus datos: si no, cualquiera que conozca
+      // un DNI podría cambiarle el nombre, el celular o el email a otra persona. Los datos los corrige la secretaria.
+      const existing = await tx.user.findFirst({ where: { dni, role: "PACIENTE" } });
+      const patient =
+        existing ??
+        (await tx.user.create({
+          data: {
+            name,
+            dni,
+            phone,
+            // Si ese email ya es de otro paciente, se crea sin email para no chocar con el índice único.
+            email: email && !(await tx.user.findUnique({ where: { email } })) ? email : null,
+            obraSocial,
+            role: "PACIENTE",
+            privacyAcceptedAt: new Date(),
+          },
+        }));
 
-      // En una reprogramación el turno anterior ya quedó cancelado arriba, así que no cuenta contra el límite.
       const activeCount = await tx.appointment.count({
-        where: { patientId: user.id, status: "CONFIRMED", date: { gte: todayDateOnly() } },
+        where: { patientId: patient.id, status: "CONFIRMED", date: { gte: todayDateOnly() } },
       });
       if (activeCount >= MAX_ACTIVE_APPOINTMENTS) throw new Error("LIMIT_REACHED");
 
@@ -82,75 +115,80 @@ export async function bookAppointmentAction(_state: BookState, formData: FormDat
 
       await tx.appointment.create({
         data: {
-          patientId: user.id,
+          patientId: patient.id,
           date,
           startTime: slot.startTime,
           endTime: slot.endTime,
           reason,
-          // Se calcula antes de cancelar el turno anterior en una reprogramación, para no volver a "primera consulta".
-          consultType: previousAppointment?.consultType ?? (await suggestConsultType(user.id, tx)),
+          consultType: await suggestConsultType(patient.id, tx),
+          cancelTokenHash: tokenHash,
         },
       });
     });
   } catch (error) {
     const isUniqueViolation = error instanceof Prisma.PrismaClientKnownRequestError && error.code === "P2002";
     if (isUniqueViolation || (error instanceof Error && error.message === "SLOT_TAKEN")) {
-      return { message: "Ese horario se acaba de ocupar. Elegí otro." };
+      return withValues(formData, { message: "Ese horario se acaba de ocupar, o hubo un problema con tus datos. Probá de nuevo con otro horario." });
     }
     if (error instanceof Error && error.message === "LIMIT_REACHED") {
-      return {
-        message: `Ya tenés ${MAX_ACTIVE_APPOINTMENTS} turnos pendientes. Cancelá uno desde "Mis turnos" o comunicate con el consultorio para sacar otro.`,
-      };
+      return withValues(formData, {
+        message: `Ya hay ${MAX_ACTIVE_APPOINTMENTS} turnos pendientes con este DNI. Para sacar otro, cancelá uno desde el link del email o llamá al consultorio.`,
+      });
     }
     throw error;
   }
 
-  const dateLabel = formatDateLong(date);
-  const patientEmail = user.email as string;
-  const patientName = user.name ?? "Paciente";
-
-  if (previousAppointment) {
-    await sendAppointmentRescheduledEmail({
-      to: patientEmail,
-      patientName,
-      previousDateLabel: formatDateLong(previousAppointment.date),
-      previousStartTime: previousAppointment.startTime,
-      newDateLabel: dateLabel,
-      newStartTime: slot.startTime,
-      newEndTime: slot.endTime,
-    });
-  } else {
+  // El aviso va al email que se escribió en esta reserva: es de este turno, aunque el paciente ya existiera.
+  if (email) {
     await sendAppointmentConfirmedEmail({
-      to: patientEmail,
-      patientName,
-      dateLabel,
+      to: email,
+      patientName: name,
+      dateLabel: formatDateLong(date),
       startTime: slot.startTime,
       endTime: slot.endTime,
+      cancelUrl: cancelUrl(token),
     });
   }
 
   revalidatePath("/admin", "layout");
-  redirect("/turnos/mis-turnos?confirmado=1");
+  revalidatePath("/turnos");
+
+  const params = new URLSearchParams({ fecha: formatDateISO(date), hora: slot.startTime });
+  if (email) params.set("email", "1");
+  redirect(`/turnos/confirmado?${params}`);
 }
 
-export async function cancelAppointmentAction(formData: FormData) {
-  const user = await requirePaciente();
-  const appointmentId = formData.get("appointmentId") as string;
+export type CancelState = { cancelled?: boolean; message?: string } | undefined;
 
-  const appointment = await prisma.appointment.findUnique({ where: { id: appointmentId } });
-  if (!appointment || appointment.patientId !== user.id || appointment.status !== "CONFIRMED") {
-    return;
+export async function cancelByTokenAction(_state: CancelState, formData: FormData): Promise<CancelState> {
+  const parsed = CancelTokenSchema.safeParse(formData.get("token"));
+  if (!parsed.success) return { message: "El link no es válido." };
+
+  const appointment = await prisma.appointment.findUnique({
+    where: { cancelTokenHash: hashCancelToken(parsed.data) },
+    include: { patient: true },
+  });
+  if (!appointment || appointment.status !== "CONFIRMED" || appointment.date < todayDateOnly()) {
+    return { message: "Este turno ya no se puede cancelar desde acá. Si necesitás ayuda, llamá al consultorio." };
   }
 
-  await prisma.appointment.update({ where: { id: appointmentId }, data: { status: "CANCELLED" } });
-
-  await sendAppointmentCancelledEmail({
-    to: user.email as string,
-    patientName: user.name ?? "Paciente",
-    dateLabel: formatDateLong(appointment.date),
-    startTime: appointment.startTime,
+  // updateMany con status en el filtro: si dos pedidos llegan juntos, solo uno cancela y manda el mail.
+  const { count } = await prisma.appointment.updateMany({
+    where: { id: appointment.id, status: "CONFIRMED" },
+    data: { status: "CANCELLED" },
   });
+  if (count === 0) return { cancelled: true };
 
-  revalidatePath("/turnos/mis-turnos");
+  if (appointment.patient.email) {
+    await sendAppointmentCancelledEmail({
+      to: appointment.patient.email,
+      patientName: appointment.patient.name,
+      dateLabel: formatDateLong(appointment.date),
+      startTime: appointment.startTime,
+    });
+  }
+
   revalidatePath("/admin", "layout");
+  revalidatePath("/turnos");
+  return { cancelled: true };
 }

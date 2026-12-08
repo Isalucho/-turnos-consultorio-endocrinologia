@@ -1,9 +1,6 @@
-import { Alert, AlertDescription, AlertTitle } from "@/components/ui/alert";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import { getAvailableSlots } from "@/lib/availability";
 import { formatDateISO, formatDateLong, parseDateOnly, todayDateOnly } from "@/lib/dates";
-import { prisma } from "@/lib/prisma";
-import { requirePaciente } from "@/lib/session";
 
 import { BookForm } from "./book-form";
 import { DateFilterForm } from "./date-filter-form";
@@ -11,14 +8,12 @@ import { DateFilterForm } from "./date-filter-form";
 const ISO_DATE_RE = /^\d{4}-\d{2}-\d{2}$/;
 
 export default async function TurnosPage(props: PageProps<"/turnos">) {
-  const user = await requirePaciente();
   const searchParams = await props.searchParams;
 
   const today = todayDateOnly();
   const todayISO = formatDateISO(today);
 
   const dateParam = typeof searchParams.date === "string" ? searchParams.date : undefined;
-  const rescheduleId = typeof searchParams.reschedule === "string" ? searchParams.reschedule : undefined;
 
   let selectedDateISO = todayISO;
   if (dateParam && ISO_DATE_RE.test(dateParam)) {
@@ -31,35 +26,19 @@ export default async function TurnosPage(props: PageProps<"/turnos">) {
   const selectedDate = parseDateOnly(selectedDateISO);
   const slots = await getAvailableSlots(selectedDate);
 
-  const rescheduleAppointment = rescheduleId
-    ? await prisma.appointment.findFirst({
-        where: { id: rescheduleId, patientId: user.id, status: "CONFIRMED" },
-      })
-    : null;
-
   return (
     <div className="flex flex-col gap-6">
       <div>
         <h1 className="text-2xl font-semibold text-zinc-900">Sacar turno</h1>
-        <p className="text-zinc-600">Elegí un día y horario disponible.</p>
+        <p className="text-zinc-600">Elegí un día y horario disponible y completá tus datos. No hace falta crear una cuenta.</p>
       </div>
-
-      {rescheduleAppointment && (
-        <Alert>
-          <AlertTitle>Reprogramando turno</AlertTitle>
-          <AlertDescription>
-            Vas a reemplazar tu turno del {formatDateLong(rescheduleAppointment.date)} a las{" "}
-            {rescheduleAppointment.startTime} hs. Elegí el nuevo horario abajo.
-          </AlertDescription>
-        </Alert>
-      )}
 
       <Card>
         <CardHeader>
           <CardTitle className="text-base">Elegí una fecha</CardTitle>
         </CardHeader>
         <CardContent>
-          <DateFilterForm selectedDateISO={selectedDateISO} todayISO={todayISO} rescheduleId={rescheduleId} />
+          <DateFilterForm selectedDateISO={selectedDateISO} todayISO={todayISO} />
         </CardContent>
       </Card>
 
@@ -69,7 +48,7 @@ export default async function TurnosPage(props: PageProps<"/turnos">) {
           <CardDescription>Horarios disponibles</CardDescription>
         </CardHeader>
         <CardContent>
-          <BookForm date={selectedDateISO} slots={slots} rescheduleId={rescheduleAppointment?.id} />
+          <BookForm date={selectedDateISO} slots={slots} />
         </CardContent>
       </Card>
     </div>
