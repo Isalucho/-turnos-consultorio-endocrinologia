@@ -19,8 +19,10 @@ export const BASE_URL = `http://127.0.0.1:${PORT}`;
 
 // Stable across the config process and the workers (Playwright re-imports this file), new for every run.
 process.env.E2E_ADMIN_PASSWORD ??= `e2e-${randomBytes(12).toString("hex")}`;
-export const ADMIN = { email: "admin@prueba.local", password: process.env.E2E_ADMIN_PASSWORD, name: "Secretaria Prueba" };
+export const ADMIN = { email: "admin@prueba.local", password: process.env.E2E_ADMIN_PASSWORD, name: "Secretaría" };
 export const PHONES = ["3865734258", "3865862170"];
+// The clinic's public data (as shown on dragracieladip.com.ar), so the demo screenshots look like the real site.
+export const CLINIC = { doctor: "Dra. Graciela Dip", address: "Diego de Villaroel 856", city: "Aguilares, Tucumán" };
 
 export const serverEnv: Record<string, string> = {
   DATABASE_URL: TEST_DATABASE_URL,
@@ -31,8 +33,8 @@ export const serverEnv: Record<string, string> = {
   RESEND_API_KEY: "re_invalid_key_for_e2e_tests",
   EMAIL_FROM: "Pruebas <noreply@prueba.local>",
   SITE_URL: BASE_URL,
-  CLINIC_DOCTOR: "Dra. Prueba",
-  CLINIC_ADDRESS: "Calle Falsa 123",
-  CLINIC_CITY: "Aguilares, Tucumán",
+  CLINIC_DOCTOR: CLINIC.doctor,
+  CLINIC_ADDRESS: CLINIC.address,
+  CLINIC_CITY: CLINIC.city,
   CLINIC_PHONE: PHONES.join(", "),
 };

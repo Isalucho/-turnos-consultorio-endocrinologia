@@ -2,7 +2,7 @@
 import { expect, test, type Page } from "@playwright/test";
 
 import { db, knownCancelToken, nextWorkday, resetAndSeed } from "./db";
-import { PHONES } from "./test-env";
+import { CLINIC, PHONES } from "./test-env";
 
 test.beforeEach(resetAndSeed);
 test.afterAll(() => db.$disconnect());
@@ -19,7 +19,7 @@ async function fillPatient(page: Page, overrides: Partial<Record<"name" | "dni" 
 test("la página principal invita a sacar turno y muestra dirección y teléfonos", async ({ page }) => {
   await page.goto("/");
   await expect(page.getByRole("heading", { level: 1 })).toContainText("Sacá tu turno online");
-  await expect(page.getByText("Calle Falsa 123, Aguilares, Tucumán")).toBeVisible();
+  await expect(page.getByText(`${CLINIC.address}, ${CLINIC.city}`)).toBeVisible();
   for (const phone of PHONES) {
     await expect(page.getByRole("link", { name: phone })).toHaveAttribute("href", `tel:${phone}`);
   }

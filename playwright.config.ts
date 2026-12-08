@@ -16,6 +16,8 @@ export default defineConfig({
     locale: "es-AR",
     timezoneId: "America/Argentina/Buenos_Aires",
     trace: "retain-on-failure",
+    // Browser UI in Spanish: date inputs then show 18/12/2026 instead of 12/18/2026, as on the patients' phones.
+    launchOptions: { args: ["--lang=es-AR"] },
   },
   projects: [
     { name: "pc", use: { ...devices["Desktop Chrome"] } },
